@@ -3,17 +3,17 @@
 import { PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer } from 'recharts';
 
 const data = [
-  { metric: 'Advance Booking', value: 84 },
-  { metric: 'Emergency', value: 26 },
-  { metric: 'Festival', value: 71 },
-  { metric: 'Weekend', value: 53 },
-  { metric: 'Waitlist Risk', value: 44 }
+  { metric: 'Fog Impact', value: 78 },
+  { metric: 'Congestion', value: 62 },
+  { metric: 'Monsoon', value: 45 },
+  { metric: 'Festival Rush', value: 55 },
+  { metric: 'Track Quality', value: 71 }
 ];
 
 export function RadarChartCard() {
   return (
     <div className="surface p-5">
-      <h3 className="text-base font-semibold">Booking Behavior Radar</h3>
+      <h3 className="text-base font-semibold">Delay Factor Analysis</h3>
       <div className="mt-4 h-72">
         <ResponsiveContainer>
           <RadarChart outerRadius="75%" data={data}>

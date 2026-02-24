@@ -19,6 +19,13 @@ class Settings(BaseSettings):
 
     cache_ttl_seconds: int = 300
 
+    # IRCTC RapidAPI key (optional – enables real-time live data from Indian Railways)
+    # Get a free key at: https://rapidapi.com/IRCTCAPI/api/irctc1
+    rapidapi_key: str = Field(default="", alias="RAPIDAPI_KEY")
+
+    # NTES / Indian Railway API key (alternative provider)
+    ntes_api_key: str = Field(default="", alias="NTES_API_KEY")
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:

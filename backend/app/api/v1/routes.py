@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from celery.result import AsyncResult
@@ -10,9 +10,12 @@ from app.dependencies.auth import get_current_user, require_admin
 from app.repositories.user_repository import UserRepository
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
 from app.schemas.common import APIResponse
+from app.schemas.train import TrainStatus, TrainDetailResponse, StationStop
 from app.services.auth_service import create_token_pair, hash_password, verify_password
 from app.services.cache import cache_response
+from app.services.delay_prediction import DelayPredictionService
 from app.services.explainability_service import explain_user
+from app.services.live_train_service import LiveTrainService
 from app.services.model_registry import ModelRegistryService
 from app.services.privacy import deletion_tombstone, export_user_data
 
@@ -21,7 +24,7 @@ router = APIRouter(prefix="/api/v1", tags=["v1"])
 
 @router.get("/health")
 async def health() -> APIResponse[dict]:
-    return APIResponse(data={"service": "RailDNA", "status": "ok"}, meta={"version": "v1"})
+    return APIResponse(data={"service": "Where is My Train", "status": "ok"}, meta={"version": "v1"})
 
 
 @router.post("/auth/register")
@@ -93,3 +96,69 @@ async def gdpr_delete(user_id: str, _: dict = Depends(get_current_user)) -> APIR
 @router.get("/privacy/export/{user_id}")
 async def gdpr_export(user_id: str, _: dict = Depends(get_current_user)) -> APIResponse[dict]:
     return APIResponse(data=export_user_data(user_id))
+
+
+# ─── Live Train Tracking Endpoints ────────────────────────────────────
+_train_service = LiveTrainService()
+_delay_service = DelayPredictionService()
+
+
+@router.get("/trains/live/{train_number}")
+async def get_train_status(train_number: str, date: str | None = None) -> APIResponse[dict]:
+    """Get real-time status of a train."""
+    status = await _train_service.get_live_status(train_number, date)
+    return APIResponse(data=status.model_dump(), meta={"provider": status.source_provider})
+
+
+@router.get("/trains/search")
+async def search_trains(
+    from_station: str = Query(..., description="Source station code e.g. NDLS"),
+    to_station: str = Query(..., description="Destination station code e.g. HWH"),
+    date: str | None = Query(None, description="Date in YYYY-MM-DD format"),
+) -> APIResponse[list]:
+    """Search trains between two stations."""
+    results = await _train_service.search_trains(from_station, to_station, date)
+    return APIResponse(data=results, meta={"count": len(results)})
+
+
+@router.get("/trains/route/{train_number}")
+async def get_train_route(train_number: str) -> APIResponse[list]:
+    """Get the full route of a train with scheduled/actual timings."""
+    route = await _train_service.get_route(train_number)
+    return APIResponse(data=[s.model_dump() for s in route])
+
+
+@router.get("/trains/station/{station_code}")
+async def get_station_board(station_code: str) -> APIResponse[list]:
+    """Get arrivals/departures board for a station."""
+    board = await _train_service.get_station_board(station_code)
+    return APIResponse(data=board, meta={"station": station_code})
+
+
+@router.get("/trains/popular")
+async def get_popular_trains() -> APIResponse[list]:
+    """Get live status of popular Indian trains."""
+    trains = await _train_service.get_popular_trains()
+    return APIResponse(data=[t.model_dump() for t in trains], meta={"count": len(trains)})
+
+
+@router.get("/trains/detail/{train_number}")
+async def get_train_detail(train_number: str) -> APIResponse[dict]:
+    """Get full train detail: status + route + delay prediction."""
+    status = await _train_service.get_live_status(train_number)
+    route = await _train_service.get_route(train_number)
+    prediction = _delay_service.predict(train_number, status.delay_minutes)
+    return APIResponse(
+        data=TrainDetailResponse(
+            status=status,
+            route=route,
+            delay_prediction=prediction,
+        ).model_dump()
+    )
+
+
+@router.get("/trains/provider/health")
+async def provider_health() -> APIResponse[dict]:
+    """Check the health of the active data provider."""
+    health_info = await _train_service.provider_health()
+    return APIResponse(data=health_info)

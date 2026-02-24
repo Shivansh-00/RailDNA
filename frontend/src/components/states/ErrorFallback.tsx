@@ -3,11 +3,12 @@ interface ErrorFallbackProps {
   message: string;
 }
 
-export function ErrorFallback({ title = 'Data Stream Interrupted', message }: ErrorFallbackProps) {
+export function ErrorFallback({ title = 'Something went wrong', message }: ErrorFallbackProps) {
   return (
-    <div role="alert" className="surface border-risk/40 p-5">
-      <h3 className="text-lg font-semibold text-risk">{title}</h3>
-      <p className="mt-2 text-sm text-secondary">{message}</p>
+    <div role="alert" className="surface border-risk/40 p-6 text-center">
+      <div className="text-4xl mb-3">😟</div>
+      <h3 className="text-lg font-bold text-risk">{title}</h3>
+      <p className="mt-2 text-sm text-secondary max-w-md mx-auto">{message}</p>
     </div>
   );
 }
